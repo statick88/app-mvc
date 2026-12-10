@@ -1,6 +1,6 @@
 # Trabajo práctico MVC Frecuente 2 parcial 2
 
-Proyecto independiente que migra el CRUD de clientes de `6soft2627` a una aplicación sencilla con **Python 3.12 + FastAPI**, **React** y **SQLite**. El proyecto original permanece sin cambios: no se copiaron datos personales, credenciales ni autenticación.
+Proyecto independiente que migra el CRUD de clientes de `6soft2627` a una aplicación sencilla con **Python 3.12 + FastAPI**, **React** y **SQLite**, y lo amplía con el CRUD de vendedores siguiendo la misma estructura MVC. El proyecto original permanece sin cambios: no se copiaron datos personales, credenciales ni autenticación.
 
 ## Stack y requisitos
 
@@ -36,11 +36,11 @@ El navegador solo expone Nginx en `127.0.0.1:8088`; el backend no publica puerto
 
 ## Recorrido MVC
 
-- **Modelo:** `backend/app/models/clientes.py` crea la tabla SQLite y realiza las consultas parametrizadas.
-- **Controlador:** `backend/app/controllers/clientes.py` recibe las rutas FastAPI, valida y coordina el modelo.
-- **Vista:** `frontend/src/App.jsx` muestra el formulario, lista, búsqueda, edición y eliminación.
+- **Modelo:** `backend/app/models/clientes.py` y `backend/app/models/vendedores.py` crean sus tablas SQLite y ejecutan consultas parametrizadas, sin dependencias de HTTP.
+- **Controlador:** `backend/app/controllers/clientes.py` y `backend/app/controllers/vendedores.py` exponen las rutas FastAPI, validan con los schemas de `backend/app/schemas.py` y traducen los errores del modelo a códigos HTTP.
+- **Vista:** `frontend/src/App.jsx` define las entidades y las pestañas; `frontend/src/CrudPanel.jsx` es el panel reutilizable de formulario, lista, búsqueda, edición y eliminación.
 
-Ejemplo de flujo: navegador → React → HTTP `/api/clientes` → controlador → modelo → SQLite → JSON → React. La base `clientes.db` vive en el volumen nombrado `clientes_data`, montado en `/data`, por lo que persiste al recrear contenedores mientras no se use `down --volumes`.
+Ejemplo de flujo: navegador → React → HTTP `/api/clientes` (o `/api/vendedores`) → controlador → modelo → SQLite → JSON → React. La base `clientes.db` contiene las tablas `clientes` y `vendedores` y vive en el volumen nombrado `clientes_data`, montado en `/data`, por lo que persiste al recrear contenedores mientras no se use `down --volumes`.
 
 ## Migración funcional
 
@@ -51,6 +51,7 @@ Ejemplo de flujo: navegador → React → HTTP `/api/clientes` → controlador �
 | Edición de clientes | `PUT /api/clientes/{id}` y modo de edición React |
 | Eliminación de clientes | `DELETE /api/clientes/{id}` y confirmación React |
 | Acceso a base de datos SQL | Modelo SQLite local en `backend/app/models/clientes.py` |
+| Ampliación a otra entidad (vendedores) | Modelo, controlador, schemas y pestaña propios sin modificar el código de clientes |
 
 La migración corrige de forma intencional los defectos de actualización y eliminación que apuntaban a clases de ciclos en el código anterior. SQLite se eligió en lugar de la base de datos original para mantener una entrega local, portable y persistente con Docker; el intercambio es que no está pensada para concurrencia de un servidor multiusuario.
 
