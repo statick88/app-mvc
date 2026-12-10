@@ -1,13 +1,88 @@
-# Trabajo práctico MVC — Frecuente 2, parcial 2
+# Trabajo práctico MVC Frecuente 2 parcial 2
 
-Proyecto independiente para demostrar MVC con Python + FastAPI y React.
-Referencia funcional: CRUD de clientes de `6soft2627`; no se copian archivos PHP,
-datos personales ni credenciales. La implementación es nueva.
+Proyecto independiente que migra el CRUD de clientes de `6soft2627` a una aplicación sencilla con **Python 3.12 + FastAPI**, **React** y **SQLite**. El proyecto original permanece sin cambios: no se copiaron datos personales, credenciales ni autenticación.
 
-- Modelo: persistencia SQLite.
-- Controlador: rutas y validación FastAPI.
-- Vista: interfaz React.
-- Ejecución prevista: Docker Compose, dos servicios y un volumen persistente.
-- El estudiante graba y publica el video después de verificar el proyecto.
+## Stack y requisitos
 
-Backend y API: [backend/README.md](backend/README.md).
+- Backend: FastAPI, Uvicorn y SQLite.
+- Frontend: React compilado con Node 22 y servido por Nginx.
+- Ejecución: Docker Compose, Docker Engine y el complemento `docker compose`.
+
+No se requieren variables de entorno, contraseñas ni servicios externos.
+
+## Ejecutar con Docker
+
+Desde este directorio:
+
+```sh
+docker compose up --build -d --wait
+```
+
+Abra [http://localhost:8088](http://localhost:8088). La documentación Swagger está disponible en [http://localhost:8088/api/docs](http://localhost:8088/api/docs).
+
+Para detener los contenedores y conservar los clientes registrados:
+
+```sh
+docker compose down
+```
+
+Para reiniciar la práctica desde cero (esto **elimina permanentemente** los datos del volumen SQLite):
+
+```sh
+docker compose down --volumes
+```
+
+El navegador solo expone Nginx en `127.0.0.1:8088`; el backend no publica puertos al host. Nginx reenvía `/api/`, incluido `/api/docs` y `/api/openapi.json`, al servicio FastAPI.
+
+## Recorrido MVC
+
+- **Modelo:** `backend/app/models/clientes.py` crea la tabla SQLite y realiza las consultas parametrizadas.
+- **Controlador:** `backend/app/controllers/clientes.py` recibe las rutas FastAPI, valida y coordina el modelo.
+- **Vista:** `frontend/src/App.jsx` muestra el formulario, lista, búsqueda, edición y eliminación.
+
+Ejemplo de flujo: navegador → React → HTTP `/api/clientes` → controlador → modelo → SQLite → JSON → React. La base `clientes.db` vive en el volumen nombrado `clientes_data`, montado en `/data`, por lo que persiste al recrear contenedores mientras no se use `down --volumes`.
+
+## Migración funcional
+
+| Archivo/responsabilidad anterior | Equivalente en este proyecto |
+|---|---|
+| Listado y búsqueda de clientes | `GET /api/clientes?q=` y la tabla React |
+| Formulario de alta de tres campos | `POST /api/clientes` y el formulario React |
+| Edición de clientes | `PUT /api/clientes/{id}` y modo de edición React |
+| Eliminación de clientes | `DELETE /api/clientes/{id}` y confirmación React |
+| Acceso a base de datos SQL | Modelo SQLite local en `backend/app/models/clientes.py` |
+
+La migración corrige de forma intencional los defectos de actualización y eliminación que apuntaban a clases de ciclos en el código anterior. SQLite se eligió en lugar de la base de datos original para mantener una entrega local, portable y persistente con Docker; el intercambio es que no está pensada para concurrencia de un servidor multiusuario.
+
+## Desarrollo y comprobaciones
+
+Sin Docker, ejecute el backend desde `backend/`:
+
+```sh
+uv sync --locked
+uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+uv run pytest -q
+```
+
+Y el frontend desde `frontend/`:
+
+```sh
+npm ci
+npm test -- --reporter=verbose
+npm run build
+npm run dev
+```
+
+En desarrollo, Vite atiende en `http://127.0.0.1:5173` y reenvía `/api` al backend local en el puerto 8000.
+
+Con la composición iniciada, la comprobación pública de la API se ejecuta desde la raíz del proyecto:
+
+```sh
+python scripts/smoke.py
+```
+
+El smoke test crea un cliente sintético único, verifica CRUD, búsqueda y rechazos sin mutación, y limpia únicamente ese cliente incluso ante un error.
+
+## Video y repositorio
+
+El video de demostración queda pendiente de la grabación y publicación por el estudiante; no se incluye un enlace ficticio. El repositorio previsto para publicar esta entrega es [statick88/trabajo-practico-mvc-fastapi-react](https://github.com/statick88/trabajo-practico-mvc-fastapi-react); este enlace identifica el destino previsto, no una aplicación desplegada. No hay afirmación de despliegue en la nube.
