@@ -83,6 +83,26 @@ python scripts/smoke.py
 
 El smoke test crea un cliente sintético único, verifica CRUD, búsqueda y rechazos sin mutación, y limpia únicamente ese cliente incluso ante un error.
 
+## Verificación y capturas
+
+- 16 pruebas de API y 5 pruebas de interfaz aprobadas; compilación de React exitosa.
+- Ambos contenedores saludables y 13 comprobaciones HTTP reales aprobadas.
+- CRUD completo comprobado en navegador; datos persistentes después de `docker compose down` y `up`.
+- Revisión independiente aprobada y revisión nativa de la integración Docker aprobada.
+- Las pruebas emiten una advertencia de deprecación de Starlette sobre `httpx`; no afecta su resultado.
+
+Capturas con datos ficticios: [escritorio](docs/evidencia/desktop.png) y [móvil](docs/evidencia/mobile.png).
+En móvil se conservan todos los campos; la tabla permite desplazamiento horizontal.
+
+Regresión visual opcional, si tiene Playwright CLI instalado:
+
+```sh
+playwright-cli open http://localhost:8088
+playwright-cli run-code --filename=scripts/check-mobile.js
+```
+
+El check crea y elimina únicamente su propio cliente de prueba y verifica que la cédula siga visible a 390 px.
+
 ## Video y repositorio
 
 El video de demostración queda pendiente de la grabación y publicación por el estudiante; no se incluye un enlace ficticio. El repositorio previsto para publicar esta entrega es [statick88/trabajo-practico-mvc-fastapi-react](https://github.com/statick88/trabajo-practico-mvc-fastapi-react); este enlace identifica el destino previsto, no una aplicación desplegada. No hay afirmación de despliegue en la nube.
