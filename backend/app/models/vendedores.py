@@ -1,69 +1,83 @@
 """The model owns persistence; HTTP and UI concerns stay outside this module."""
 
-import sqlite3
 from contextlib import closing
-from pathlib import Path
+
+from app import db
 
 
 class VendedorModel:
-    def __init__(self, database_path: str | Path):
-        self.database_path = Path(database_path)
+    def __init__(self, database_url: str):
+        self.database_url = database_url
 
     def connect(self):
-        connection = sqlite3.connect(self.database_path)
-        connection.row_factory = sqlite3.Row
-        return connection
+        return db.connect(self.database_url)
 
     def initialize(self):
-        self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(self.connect()) as connection, connection:
-            connection.execute("""
-                CREATE TABLE IF NOT EXISTS vendedores (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    cedula TEXT NOT NULL UNIQUE,
-                    nombres TEXT NOT NULL,
-                    apellidos TEXT NOT NULL
-                )
-            """)
+        with closing(self.connect()) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS vendedores (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        cedula VARCHAR(255) NOT NULL UNIQUE,
+                        nombres VARCHAR(255) NOT NULL,
+                        apellidos VARCHAR(255) NOT NULL
+                    )
+                """)
+            connection.commit()
 
     def list(self, query: str = ""):
-        # instr treats user input literally instead of SQL LIKE wildcards.
+        # INSTR treats user input literally instead of SQL LIKE wildcards.
         with closing(self.connect()) as connection:
-            rows = connection.execute(
-                """SELECT id, cedula, nombres, apellidos FROM vendedores
-                   WHERE instr(lower(cedula || ' ' || nombres || ' ' || apellidos),
-                               lower(?)) > 0 ORDER BY id""",
-                (query.strip(),),
-            ).fetchall()
-            return [dict(row) for row in rows]
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """SELECT id, cedula, nombres, apellidos FROM vendedores
+                       WHERE INSTR(LOWER(CONCAT(cedula, ' ', nombres, ' ', apellidos)),
+                                   LOWER(%s)) > 0 ORDER BY id""",
+                    (query.strip(),),
+                )
+                return cursor.fetchall()
 
     def get(self, vendedor_id: int):
         with closing(self.connect()) as connection:
-            row = connection.execute(
-                "SELECT id, cedula, nombres, apellidos FROM vendedores WHERE id = ?",
-                (vendedor_id,),
-            ).fetchone()
-            return dict(row) if row else None
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT id, cedula, nombres, apellidos FROM vendedores WHERE id = %s",
+                    (vendedor_id,),
+                )
+                return cursor.fetchone()
 
     def create(self, values: dict):
-        with closing(self.connect()) as connection, connection:
-            cursor = connection.execute(
-                "INSERT INTO vendedores (cedula, nombres, apellidos) VALUES (?, ?, ?)",
-                (values["cedula"], values["nombres"], values["apellidos"]),
-            )
-            return {"id": cursor.lastrowid, **values}
+        with closing(self.connect()) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO vendedores (cedula, nombres, apellidos) VALUES (%s, %s, %s)",
+                    (values["cedula"], values["nombres"], values["apellidos"]),
+                )
+                created = {"id": cursor.lastrowid, **values}
+            connection.commit()
+            return created
 
     def update(self, vendedor_id: int, values: dict):
-        with closing(self.connect()) as connection, connection:
-            cursor = connection.execute(
-                "UPDATE vendedores SET cedula = ?, nombres = ?, apellidos = ? WHERE id = ?",
-                (values["cedula"], values["nombres"], values["apellidos"], vendedor_id),
-            )
-            return {"id": vendedor_id, **values} if cursor.rowcount else None
+        with closing(self.connect()) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """UPDATE vendedores SET cedula = %s, nombres = %s, apellidos = %s
+                       WHERE id = %s""",
+                    (
+                        values["cedula"],
+                        values["nombres"],
+                        values["apellidos"],
+                        vendedor_id,
+                    ),
+                )
+                updated = {"id": vendedor_id, **values} if cursor.rowcount else None
+            connection.commit()
+            return updated
 
     def delete(self, vendedor_id: int):
-        with closing(self.connect()) as connection, connection:
-            cursor = connection.execute(
-                "DELETE FROM vendedores WHERE id = ?", (vendedor_id,)
-            )
-            return cursor.rowcount > 0
+        with closing(self.connect()) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("DELETE FROM vendedores WHERE id = %s", (vendedor_id,))
+                deleted = cursor.rowcount > 0
+            connection.commit()
+            return deleted

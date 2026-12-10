@@ -1,6 +1,5 @@
 import os
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI
 
@@ -9,18 +8,20 @@ from app.controllers.vendedores import router as vendedores_router
 from app.models.clientes import ClienteModel
 from app.models.vendedores import VendedorModel
 
+EXAMPLE_URL = "mariadb://user:pass@localhost:3306/mvc"
 
-def create_app(database_path: str | Path | None = None) -> FastAPI:
-    path = (
-        database_path
-        if database_path is not None
-        else os.environ.get("DATABASE_PATH", "data/clientes.db")
+
+def create_app(database_url: str | None = None) -> FastAPI:
+    url = (
+        database_url if database_url is not None else os.environ.get("DATABASE_URL", "")
     )
-    clientes = ClienteModel(path)
-    vendedores = VendedorModel(path)
+    clientes = ClienteModel(url)
+    vendedores = VendedorModel(url)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
+        if not url:
+            raise RuntimeError(f"DATABASE_URL is required, for example {EXAMPLE_URL}")
         clientes.initialize()
         vendedores.initialize()
         yield

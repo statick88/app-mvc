@@ -4,14 +4,6 @@ from fastapi.testclient import TestClient
 CLIENT = {"cedula": "DEMO-001", "nombres": "Ana", "apellidos": "Ejemplo"}
 
 
-@pytest.fixture
-def client(tmp_path):
-    from app.main import create_app
-
-    with TestClient(create_app(tmp_path / "clientes.db")) as connection:
-        yield connection
-
-
 def test_crud_and_search(client):
     assert client.get("/api/health").json() == {"status": "ok"}
     assert client.get("/api/clientes").json() == []
@@ -44,11 +36,20 @@ def test_missing_client(client, method):
     assert client.get("/api/clientes").json() == []
 
 
-@pytest.mark.parametrize("field,value", [
-    ("cedula", ""), ("cedula", " " * 3), ("cedula", "x" * 21),
-    ("nombres", ""), ("nombres", "  "), ("nombres", "x" * 101),
-    ("apellidos", ""), ("apellidos", " "), ("apellidos", "x" * 101),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("cedula", ""),
+        ("cedula", " " * 3),
+        ("cedula", "x" * 21),
+        ("nombres", ""),
+        ("nombres", "  "),
+        ("nombres", "x" * 101),
+        ("apellidos", ""),
+        ("apellidos", " "),
+        ("apellidos", "x" * 101),
+    ],
+)
 def test_invalid_create_and_update_leave_data_unchanged(client, field, value):
     saved = client.post("/api/clientes", json=CLIENT).json()
     for method, path in [("post", "/api/clientes"), ("put", "/api/clientes/1")]:
@@ -59,12 +60,20 @@ def test_invalid_create_and_update_leave_data_unchanged(client, field, value):
 
 
 def test_trimming_boundaries_and_leading_zero(client):
-    response = client.post("/api/clientes", json={
-        "cedula": "  001234  ", "nombres": "  Ana  ", "apellidos": " Ejemplo ",
-    })
+    response = client.post(
+        "/api/clientes",
+        json={
+            "cedula": "  001234  ",
+            "nombres": "  Ana  ",
+            "apellidos": " Ejemplo ",
+        },
+    )
     assert response.status_code == 201
     assert response.json() == {
-        "id": 1, "cedula": "001234", "nombres": "Ana", "apellidos": "Ejemplo",
+        "id": 1,
+        "cedula": "001234",
+        "nombres": "Ana",
+        "apellidos": "Ejemplo",
     }
     boundaries = {"cedula": "x" * 20, "nombres": "x" * 100, "apellidos": "x" * 100}
     response = client.post("/api/clientes", json=boundaries)
@@ -82,11 +91,10 @@ def test_duplicate_create_and_update_leave_data_unchanged(client):
         assert client.get("/api/clientes").json() == [first, second]
 
 
-def test_data_persists_across_app_restarts(tmp_path):
+def test_data_persists_across_app_restarts(clean_database):
     from app.main import create_app
 
-    path = tmp_path / "persistent" / "clientes.db"
-    with TestClient(create_app(path)) as first:
+    with TestClient(create_app(clean_database)) as first:
         saved = first.post("/api/clientes", json=CLIENT).json()
-    with TestClient(create_app(path)) as second:
+    with TestClient(create_app(clean_database)) as second:
         assert second.get("/api/clientes").json() == [saved]

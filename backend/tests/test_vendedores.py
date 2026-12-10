@@ -4,14 +4,6 @@ from fastapi.testclient import TestClient
 VENDEDOR = {"cedula": "VEND-001", "nombres": "Ana", "apellidos": "Ejemplo"}
 
 
-@pytest.fixture
-def client(tmp_path):
-    from app.main import create_app
-
-    with TestClient(create_app(tmp_path / "mvc.db")) as connection:
-        yield connection
-
-
 def test_crud_and_search(client):
     assert client.get("/api/health").json() == {"status": "ok"}
     assert client.get("/api/vendedores").json() == []
@@ -115,11 +107,10 @@ def test_duplicate_create_and_update_leave_data_unchanged(client):
         assert client.get("/api/vendedores").json() == [first, second]
 
 
-def test_data_persists_across_app_restarts(tmp_path):
+def test_data_persists_across_app_restarts(clean_database):
     from app.main import create_app
 
-    path = tmp_path / "persistent" / "mvc.db"
-    with TestClient(create_app(path)) as first:
+    with TestClient(create_app(clean_database)) as first:
         saved = first.post("/api/vendedores", json=VENDEDOR).json()
-    with TestClient(create_app(path)) as second:
+    with TestClient(create_app(clean_database)) as second:
         assert second.get("/api/vendedores").json() == [saved]

@@ -1,6 +1,6 @@
 """The controller translates HTTP requests into model operations."""
 
-import sqlite3
+import pymysql.err
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -35,7 +35,7 @@ def get_seller(seller_id: int, model: Model):
 def create_seller(values: VendedorInput, model: Model):
     try:
         return model.create(values.model_dump())
-    except sqlite3.IntegrityError:
+    except pymysql.err.IntegrityError:
         raise HTTPException(409, "La cédula ya está registrada") from None
 
 
@@ -43,7 +43,7 @@ def create_seller(values: VendedorInput, model: Model):
 def update_seller(seller_id: int, values: VendedorInput, model: Model):
     try:
         seller = model.update(seller_id, values.model_dump())
-    except sqlite3.IntegrityError:
+    except pymysql.err.IntegrityError:
         raise HTTPException(409, "La cédula ya está registrada") from None
     if seller is None:
         raise HTTPException(404, "Vendedor no encontrado")

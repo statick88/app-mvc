@@ -1,10 +1,30 @@
 services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: mvc
+      MARIADB_USER: mvc
+      MARIADB_PASSWORD: mvc
+      MARIADB_ROOT_PASSWORD: mvc-root
+    # Published only so `uv run pytest` on the host can reach the same database.
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+
   backend:
     build: ./backend
     environment:
-      DATABASE_PATH: /data/clientes.db
-    volumes:
-      - clientes_data:/data
+      DATABASE_URL: mariadb://mvc:mvc@db:3306/mvc
+    depends_on:
+      db:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).read()"]
       interval: 5s
@@ -26,4 +46,4 @@ services:
       retries: 6
 
 volumes:
-  clientes_data:
+  db_data:
