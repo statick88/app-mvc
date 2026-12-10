@@ -86,10 +86,9 @@ El smoke test crea un cliente sintético único, verifica CRUD, búsqueda y rech
 
 ## Verificación y capturas
 
-- 16 pruebas de API y 5 pruebas de interfaz aprobadas; compilación de React exitosa.
-- Ambos contenedores saludables y 13 comprobaciones HTTP reales aprobadas.
+- 33 pruebas de API (16 de clientes, 17 de vendedores) y 7 pruebas de interfaz aprobadas; compilación de React exitosa.
+- Ambos contenedores saludables y 26 comprobaciones HTTP reales aprobadas.
 - CRUD completo comprobado en navegador; datos persistentes después de `docker compose down` y `up`.
-- Revisión independiente aprobada y revisión nativa de la integración Docker aprobada.
 - Las pruebas emiten una advertencia de deprecación de Starlette sobre `httpx`; no afecta su resultado.
 
 Capturas con datos ficticios: [escritorio](docs/evidencia/desktop.png) y [móvil](docs/evidencia/mobile.png).
@@ -103,6 +102,21 @@ playwright-cli run-code --filename=scripts/check-mobile.js
 ```
 
 El check crea y elimina únicamente su propio cliente de prueba y verifica que la cédula siga visible a 390 px.
+
+## Despliegue en Render
+
+El blueprint [`render.yaml`](render.yaml) define la topología en dos servicios sobre el plan gratis:
+
+- **`app-mvc-api`** — Web Service con runtime Docker: construye `backend/Dockerfile`, escucha en el puerto 8000 y expone `/api/health` como health check.
+- **`app-mvc-web`** — Static Site: compila el frontend (`npm ci && npm run build`) y publica `frontend/dist`, con una regla *rewrite* de `/api/*` hacia la URL pública del API (el mismo papel que cumple `nginx.conf` en el compose local).
+
+Pasos:
+
+1. Crear la cuenta en Render y elegir **New → Blueprint**, conectando el repositorio `statick88/app-mvc`.
+2. Render detecta `render.yaml` y crea los dos servicios; esperar el primer deploy.
+3. Comprobar con `python scripts/smoke.py https://app-mvc-web.onrender.com` (26 comprobaciones) y abrir `https://app-mvc-web.onrender.com/api/docs`.
+
+Limitaciones del plan gratis: el servicio se duerme tras un periodo de inactividad (el primer arranque tarda alrededor de un minuto) y no hay disco persistente, así que **SQLite es efímero**: los datos cargados desaparecen en cada reinicio. Para la presentación, reingresar los datos antes de grabar o sembrar una demo.
 
 ## Video y repositorio
 

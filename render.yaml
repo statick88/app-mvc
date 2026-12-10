@@ -1,0 +1,25 @@
+# Render blueprint — topology A: Docker API + React static site on the free plan.
+# The static site rewrites /api/* to the API's public URL, mirroring the local
+# nginx proxy in docker-compose. SQLite lives in the container filesystem, so
+# data is ephemeral on the free plan (no persistent disk).
+services:
+  - type: web
+    runtime: docker
+    name: app-mvc-api
+    plan: free
+    rootDir: backend
+    dockerfilePath: Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: 8000
+
+  - type: web
+    runtime: static
+    name: app-mvc-web
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://app-mvc-api.onrender.com/api/*
