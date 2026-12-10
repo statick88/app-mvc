@@ -1,18 +1,17 @@
 services:
   db:
-    image: mariadb:11
+    image: postgres:17
     environment:
-      MARIADB_DATABASE: mvc
-      MARIADB_USER: mvc
-      MARIADB_PASSWORD: mvc
-      MARIADB_ROOT_PASSWORD: mvc-root
+      POSTGRES_DB: mvc
+      POSTGRES_USER: mvc
+      POSTGRES_PASSWORD: mvc
     # Published only so `uv run pytest` on the host can reach the same database.
     ports:
-      - "127.0.0.1:3307:3306"
+      - "127.0.0.1:5433:5432"
     volumes:
-      - db_data:/var/lib/mysql
+      - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ["CMD-SHELL", "pg_isready -U mvc -d mvc"]
       interval: 5s
       timeout: 5s
       retries: 24
@@ -21,7 +20,7 @@ services:
   backend:
     build: ./backend
     environment:
-      DATABASE_URL: mariadb://mvc:mvc@db:3306/mvc
+      DATABASE_URL: postgres://mvc:mvc@db:5432/mvc
     depends_on:
       db:
         condition: service_healthy
@@ -46,4 +45,4 @@ services:
       retries: 6
 
 volumes:
-  db_data:
+  pg_data:

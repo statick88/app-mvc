@@ -1,6 +1,6 @@
 """The controller translates HTTP requests into model operations."""
 
-import pymysql.err
+import psycopg.errors
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -40,7 +40,7 @@ def get_client(client_id: int, model: Model):
 def create_client(values: ClienteInput, model: Model):
     try:
         return model.create(values.model_dump())
-    except pymysql.err.IntegrityError:
+    except psycopg.errors.IntegrityError:
         raise HTTPException(409, "La cédula ya está registrada") from None
 
 
@@ -48,7 +48,7 @@ def create_client(values: ClienteInput, model: Model):
 def update_client(client_id: int, values: ClienteInput, model: Model):
     try:
         client = model.update(client_id, values.model_dump())
-    except pymysql.err.IntegrityError:
+    except psycopg.errors.IntegrityError:
         raise HTTPException(409, "La cédula ya está registrada") from None
     if client is None:
         raise HTTPException(404, "Cliente no encontrado")

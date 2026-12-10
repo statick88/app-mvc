@@ -8,7 +8,7 @@ from app.controllers.vendedores import router as vendedores_router
 from app.models.clientes import ClienteModel
 from app.models.vendedores import VendedorModel
 
-EXAMPLE_URL = "mariadb://user:pass@localhost:3306/mvc"
+EXAMPLE_URL = "postgres://user:pass@localhost:5432/mvc"
 
 
 def create_app(database_url: str | None = None) -> FastAPI:

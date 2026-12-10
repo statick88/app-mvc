@@ -1,10 +1,10 @@
 # Trabajo práctico MVC Frecuente 2 parcial 2
 
-Proyecto independiente que migra el CRUD de clientes de `6soft2627` a una aplicación sencilla con **Python 3.12 + FastAPI**, **React** y **MariaDB**, y lo amplía con el CRUD de vendedores siguiendo la misma estructura MVC. El proyecto original permanece sin cambios: no se copiaron datos personales, credenciales ni autenticación.
+Proyecto independiente que migra el CRUD de clientes de `6soft2627` a una aplicación sencilla con **Python 3.12 + FastAPI**, **React** y **PostgreSQL**, y lo amplía con el CRUD de vendedores siguiendo la misma estructura MVC. El proyecto original permanece sin cambios: no se copiaron datos personales, credenciales ni autenticación.
 
 ## Stack y requisitos
 
-- Backend: FastAPI, Uvicorn y MariaDB (vía `pymysql`).
+- Backend: FastAPI, Uvicorn y PostgreSQL (vía `psycopg` 3).
 - Frontend: React compilado con Node 22 y servido por Nginx.
 - Ejecución: Docker Compose, Docker Engine y el complemento `docker compose`.
 
@@ -26,21 +26,21 @@ Para detener los contenedores y conservar los clientes registrados:
 docker compose down
 ```
 
-Para reiniciar la práctica desde cero (esto **elimina permanentemente** los datos del volumen de MariaDB):
+Para reiniciar la práctica desde cero (esto **elimina permanentemente** los datos del volumen de PostgreSQL):
 
 ```sh
 docker compose down --volumes
 ```
 
-El navegador solo expone Nginx en `127.0.0.1:8088` y MariaDB en `127.0.0.1:3307`; el backend no publica puertos al host. Nginx reenvía `/api/`, incluido `/api/docs` y `/api/openapi.json`, al servicio FastAPI.
+El navegador solo expone Nginx en `127.0.0.1:8088` y PostgreSQL en `127.0.0.1:5433`; el backend no publica puertos al host. Nginx reenvía `/api/`, incluido `/api/docs` y `/api/openapi.json`, al servicio FastAPI.
 
 ## Recorrido MVC
 
-- **Modelo:** `backend/app/models/clientes.py` y `backend/app/models/vendedores.py` crean sus tablas MariaDB y ejecutan consultas parametrizadas, sin dependencias de HTTP. La conexión vive en `backend/app/db.py`.
+- **Modelo:** `backend/app/models/clientes.py` y `backend/app/models/vendedores.py` crean sus tablas PostgreSQL y ejecutan consultas parametrizadas, sin dependencias de HTTP. La conexión vive en `backend/app/db.py`.
 - **Controlador:** `backend/app/controllers/clientes.py` y `backend/app/controllers/vendedores.py` exponen las rutas FastAPI, validan con los schemas de `backend/app/schemas.py` y traducen los errores del modelo a códigos HTTP.
 - **Vista:** `frontend/src/App.jsx` define las entidades y las pestañas; `frontend/src/CrudPanel.jsx` es el panel reutilizable de formulario, lista, búsqueda, edición y eliminación.
 
-Ejemplo de flujo: navegador → React → HTTP `/api/clientes` (o `/api/vendedores`) → controlador → modelo → MariaDB → JSON → React. La base `mvc` contiene las tablas `clientes` y `vendedores` y vive en el volumen nombrado `db_data`, por lo que persiste al recrear contenedores mientras no se use `down --volumes`.
+Ejemplo de flujo: navegador → React → HTTP `/api/clientes` (o `/api/vendedores`) → controlador → modelo → PostgreSQL → JSON → React. La base `mvc` contiene las tablas `clientes` y `vendedores` y vive en el volumen nombrado `pg_data`, por lo que persiste al recrear contenedores mientras no se use `down --volumes`.
 
 ## Migración funcional
 
@@ -50,12 +50,12 @@ Ejemplo de flujo: navegador → React → HTTP `/api/clientes` (o `/api/vendedor
 | Formulario de alta de tres campos | `POST /api/clientes` y el formulario React |
 | Edición de clientes | `PUT /api/clientes/{id}` y modo de edición React |
 | Eliminación de clientes | `DELETE /api/clientes/{id}` y confirmación React |
-| Acceso a base de datos SQL | Modelo MariaDB en `backend/app/models/clientes.py` |
+| Acceso a base de datos SQL | Modelo PostgreSQL en `backend/app/models/clientes.py` |
 | Ampliación a otra entidad (vendedores) | Modelo, controlador, schemas y pestaña propios sin modificar el código de clientes |
 
-La migración corrige de forma intencional los defectos de actualización y eliminación que apuntaban a clases de ciclos en el código anterior. MariaDB se ejecuta en contenedor para mantener una entrega local, portable y persistente con Docker.
+La migración corrige de forma intencional los defectos de actualización y eliminación que apuntaban a clases de ciclos en el código anterior. PostgreSQL se ejecuta en contenedor para mantener una entrega local, portable y persistente con Docker.
 
-Dos detalles de dialecto quedan resueltos en `backend/app/db.py` y en los modelos: MariaDB usa `%s` como marcador de parámetro, exige `CONCAT()` (su operador `||` es un OR lógico) y `VARCHAR` para las columnas con índice único; el flag `FOUND_ROWS` conserva el comportamiento de SQLite al actualizar una fila sin cambiar ningún valor.
+Tres detalles de PostgreSQL quedan resueltos en `backend/app/db.py` y en los modelos: la columna de identidad usa `SERIAL` y el alta devuelve el id con `INSERT ... RETURNING id`; la búsqueda usa `strpos(lower(concat(...)))`, que trata el texto literal igual que la consulta anterior; y `TRUNCATE ... RESTART IDENTITY` es lo que reinicia los identificadores entre pruebas (un `TRUNCATE` simple no lo hace). La conexión hace `commit()` explícito tras cada escritura: cerrar una conexión sin confirmar revierte la transacción.
 
 ## Desarrollo y comprobaciones
 
@@ -64,7 +64,7 @@ Levante primero la base y luego el backend desde `backend/`:
 ```sh
 docker compose up -d db
 uv sync --locked
-DATABASE_URL="mariadb://mvc:mvc@127.0.0.1:3307/mvc" uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+DATABASE_URL="postgres://mvc:mvc@127.0.0.1:5433/mvc" uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 uv run pytest -q
 ```
 
@@ -91,7 +91,7 @@ El smoke test crea un cliente sintético único, verifica CRUD, búsqueda y rech
 
 ## Verificación y capturas
 
-- 33 pruebas de API (16 de clientes, 17 de vendedores) aprobadas contra MariaDB 11 y 7 pruebas de interfaz aprobadas; compilación de React exitosa.
+- 33 pruebas de API (16 de clientes, 17 de vendedores) aprobadas contra PostgreSQL 17 y 7 pruebas de interfaz aprobadas; compilación de React exitosa.
 - Ambos contenedores saludables y 26 comprobaciones HTTP reales aprobadas.
 - CRUD completo comprobado en navegador; datos persistentes después de `docker compose down` y `up`.
 - Las pruebas emiten una advertencia de deprecación de Starlette sobre `httpx`; no afecta su resultado.
@@ -110,21 +110,27 @@ El check crea y elimina únicamente su propio cliente de prueba y verifica que l
 
 ## Despliegue en Render
 
-**Render no ofrece MySQL ni MariaDB**: sus datastores son Render Postgres y Render Key Value (Redis), y los blueprints solo pueden aprovisionar Postgres. Como el backend de este proyecto habla MariaDB, el blueprint no puede provisionar la base por sí solo.
+El blueprint [`render.yaml`](render.yaml) define la topología completa en tres recursos sobre el plan gratis:
 
-El blueprint [`render.yaml`](render.yaml) sigue definiendo la topología en dos servicios sobre el plan gratis:
+- **`app-mvc-db`** — Render Postgres gestionado (`plan: free`, PostgreSQL 17). Es el mismo plan gratis que ya usaba este proyecto para sus servicios.
+- **`app-mvc-api`** — Web Service con runtime Docker: construye `backend/Dockerfile`, escucha en el puerto 8000 y expone `/api/health` como health check. Recibe `DATABASE_URL` automáticamente desde `app-mvc-db` mediante `fromDatabase`, así que **no hay que configurar nada en el panel**.
+- **`app-mvc-web`** — Static Site: compila el frontend (`npm ci && npm run build`), publica `frontend/dist` y reescribe `/api/*` hacia la URL pública del API (el mismo papel que cumple `nginx.conf` en el compose local).
 
-- **`app-mvc-api`** — Web Service con runtime Docker: construye `backend/Dockerfile`, escucha en el puerto 8000 y expone `/api/health` como health check. Declara `DATABASE_URL` con `sync: false`, para que se configure desde el panel de Render.
-- **`app-mvc-web`** — Static Site: compila el frontend (`npm ci && npm run build`) y publica `frontend/dist`, con una regla *rewrite* de `/api/*` hacia la URL pública del API (el mismo papel que cumple `nginx.conf` en el compose local).
+Sincronice con:
 
-Opciones para que el servicio del API arranque:
+```sh
+render ea blueprints plan render.yaml
+render ea blueprints create render.yaml
+render ea blueprints approve <id>
+```
 
-1. **Base MariaDB externa** (por ejemplo un plan gratuito de Aiven, Railway o Clever Cloud): crear la base, pegar su URL en `DATABASE_URL` dentro de Render y dejar que el blueprint despliegue los dos servicios.
-2. **Presentar solo en local**: no tocar Render y usar `docker compose up --build`, que ya levanta MariaDB incluida.
+Tres avisos importantes:
 
-Sin `DATABASE_URL`, el servicio del API falla al arrancar con el mensaje `DATABASE_URL is required, for example mariadb://user:pass@localhost:3306/mvc`.
+1. **La base gratuita caduca.** Render elimina las instancias de Postgres gratis 30 días después de crearlas (`free.md`). Para una entrega que deba durar, cambie `plan: free` por un plan de pago en `render.yaml`.
+2. **El rewrite apunta a un subdominio con sufijo.** Cuando Render crea los servicios les añade un sufijo (`app-mvc-api-057k.onrender.com`). La especificación del blueprint no admite interpolación en `routes.destination`, así que el valor está escrito a mano. Si recrea los servicios, actualícelo con el subdominio nuevo.
+3. **El servicio gratis se duerme** tras 15 minutos sin tráfico HTTP y el primer arranque tarda alrededor de un minuto.
 
-Limitaciones del plan gratis: el servicio se duerme tras un periodo de inactividad (el primer arranque tarda alrededor de un minuto) y no hay disco persistente, así que cualquier base incluida en la imagen sería efímera; por eso la opción 1 apunta a una base externa.
+Si prefiere no usar Render, `docker compose up --build` levanta la misma aplicación con PostgreSQL incluida, sin nada que configurar.
 
 ## Video y repositorio
 

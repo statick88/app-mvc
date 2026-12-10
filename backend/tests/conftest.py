@@ -1,24 +1,24 @@
-"""Every test runs against a real MariaDB; `docker compose up -d db` provides it."""
+"""Every test runs against a real PostgreSQL; `docker compose up -d db` provides it."""
 
 import os
 from contextlib import closing
 
-import pymysql.err
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
 from app import db
 
-DEFAULT_DATABASE_URL = "mariadb://mvc:mvc@127.0.0.1:3307/mvc"
+DEFAULT_DATABASE_URL = "postgres://mvc:mvc@127.0.0.1:5433/mvc"
 
 
 def _require_reachable(database_url: str) -> None:
     try:
         with closing(db.connect(database_url)):
             pass
-    except pymysql.err.OperationalError as error:
+    except psycopg.OperationalError as error:
         pytest.exit(
-            f"MariaDB is not reachable at {database_url}: {error}\n"
+            f"PostgreSQL is not reachable at {database_url}: {error}\n"
             "Start it with: docker compose up -d db",
             returncode=1,
         )
@@ -32,9 +32,10 @@ def _empty_tables(database_url: str) -> None:
     VendedorModel(database_url).initialize()
     with closing(db.connect(database_url)) as connection:
         with connection.cursor() as cursor:
-            # TRUNCATE resets AUTO_INCREMENT, so ids start at 1 for every test.
-            cursor.execute("TRUNCATE TABLE clientes")
-            cursor.execute("TRUNCATE TABLE vendedores")
+            # RESTART IDENTITY resets the SERIAL sequence, so ids start at 1
+            # for every test; a plain TRUNCATE would keep counting.
+            cursor.execute("TRUNCATE TABLE clientes RESTART IDENTITY")
+            cursor.execute("TRUNCATE TABLE vendedores RESTART IDENTITY")
         connection.commit()
 
 

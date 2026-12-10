@@ -1,11 +1,14 @@
-# Render blueprint — topology A: Docker API + React static site on the free plan.
-# The static site rewrites /api/* to the API's public URL, mirroring the local
-# nginx proxy in compose.
+# Render blueprint — topology A: Docker API + React static site + managed
+# PostgreSQL, all on the free plan. The static site rewrites /api/* to the API's
+# public URL, mirroring the local nginx proxy in compose.
 #
-# NOTE: the backend persists to MariaDB, and Render does not offer a MySQL /
-# MariaDB datastore (only Render Postgres and Render Key Value). DATABASE_URL is
-# therefore sync: false: point it at a MariaDB you provision elsewhere, or run
-# this project only through `docker compose up --build`.
+# DATABASE_URL is injected by Render from the database below, so the API needs
+# no dashboard configuration. Note that free Render Postgres instances expire
+# 30 days after creation (see README).
+#
+# The rewrite destination names the API's real subdomain. Render appends a
+# suffix when it creates the service, so if you recreate these services the
+# destination below must be updated to the new subdomain.
 services:
   - type: web
     runtime: docker
@@ -18,7 +21,9 @@ services:
       - key: PORT
         value: 8000
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: app-mvc-db
+          property: connectionString
 
   - type: web
     runtime: static
@@ -28,4 +33,11 @@ services:
     routes:
       - type: rewrite
         source: /api/*
-        destination: https://app-mvc-api.onrender.com/api/*
+        destination: https://app-mvc-api-057k.onrender.com/api/*
+
+databases:
+  - name: app-mvc-db
+    plan: free
+    postgresMajorVersion: '17'
+    databaseName: mvc
+    user: mvc

@@ -17,7 +17,7 @@ class ClienteModel:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS clientes (
-                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        id SERIAL PRIMARY KEY,
                         cedula VARCHAR(255) NOT NULL UNIQUE,
                         nombres VARCHAR(255) NOT NULL,
                         apellidos VARCHAR(255) NOT NULL
@@ -26,13 +26,13 @@ class ClienteModel:
             connection.commit()
 
     def list(self, query: str = ""):
-        # INSTR treats user input literally instead of SQL LIKE wildcards.
+        # strpos treats user input literally instead of LIKE wildcards.
         with closing(self.connect()) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """SELECT id, cedula, nombres, apellidos FROM clientes
-                       WHERE INSTR(LOWER(CONCAT(cedula, ' ', nombres, ' ', apellidos)),
-                                   LOWER(%s)) > 0 ORDER BY id""",
+                       WHERE strpos(lower(concat(cedula, ' ', nombres, ' ', apellidos)),
+                                    lower(%s)) > 0 ORDER BY id""",
                     (query.strip(),),
                 )
                 return cursor.fetchall()
@@ -50,10 +50,11 @@ class ClienteModel:
         with closing(self.connect()) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "INSERT INTO clientes (cedula, nombres, apellidos) VALUES (%s, %s, %s)",
+                    """INSERT INTO clientes (cedula, nombres, apellidos)
+                       VALUES (%s, %s, %s) RETURNING id""",
                     (values["cedula"], values["nombres"], values["apellidos"]),
                 )
-                created = {"id": cursor.lastrowid, **values}
+                created = {"id": cursor.fetchone()["id"], **values}
             connection.commit()
             return created
 
