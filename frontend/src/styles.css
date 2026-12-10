@@ -1,15 +1,45 @@
-:root { color: #172033; background: #f4f7fb; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
-* { box-sizing: border-box; }
-body { margin: 0; }
-button, input { font: inherit; }
-button { min-height: 2.75rem; border: 0; border-radius: .4rem; padding: .55rem .9rem; background: #175cd3; color: #fff; cursor: pointer; font-weight: 650; }
-button:hover { background: #0d4dae; } button:disabled { cursor: not-allowed; opacity: .65; }
-button:focus-visible, input:focus-visible { outline: 3px solid #f79009; outline-offset: 2px; }
-.app-shell { width: min(100% - 2rem, 68rem); margin: 0 auto; padding: 2.5rem 0 4rem; }
-.page-header { max-width: 42rem; margin-bottom: 1.5rem; }.page-header h1 { margin: .15rem 0 .5rem; font-size: clamp(2rem, 5vw, 3rem); }.page-header p { color: #4b5870; margin: 0; }.eyebrow { color: #175cd3 !important; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; font-size: .8rem; }
-.tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.25rem; }.tab { background: #e7ecf4; color: #24324a; }.tab:hover { background: #d8e0ed; }.tab.active, .tab.active:hover { background: #175cd3; color: #fff; }
-.panel { background: #fff; border: 1px solid #d8e0ed; border-radius: .75rem; padding: clamp(1rem, 3vw, 1.5rem); margin-top: 1rem; box-shadow: 0 .2rem .8rem rgb(23 32 51 / 6%); }.panel h2 { margin: 0; }.form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1rem; } label { display: grid; gap: .4rem; font-weight: 650; } input { width: 100%; min-height: 2.75rem; padding: .55rem .65rem; color: #172033; background: #fff; border: 1px solid #8694ac; border-radius: .4rem; }.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }.secondary { background: #e7ecf4; color: #24324a; }.secondary:hover { background: #d8e0ed; }.danger { background: #b42318; }.danger:hover { background: #8e1c13; }
-.section-heading { display: flex; gap: 1rem; justify-content: space-between; align-items: end; }.section-heading p { color: #4b5870; margin: .25rem 0 0; }.search-form { display: flex; gap: .5rem; align-items: end; }.search-form input { min-width: 15rem; }.state { color: #4b5870; margin: 1.5rem 0 .25rem; }.alert { margin-top: 1rem; padding: .8rem; border-left: .3rem solid #b42318; background: #fff0ef; color: #7a271a; }.alert button, .link-button { min-height: auto; padding: 0; margin-left: .4rem; background: transparent; color: inherit; text-decoration: underline; }.table-wrap { overflow-x: auto; margin-top: 1rem; } table { width: 100%; border-collapse: collapse; } th, td { padding: .85rem .5rem; text-align: left; border-bottom: 1px solid #d8e0ed; } th { color: #4b5870; font-size: .85rem; } .row-actions { white-space: nowrap; display: flex; gap: .5rem; }.row-actions button { min-height: 2.4rem; }
-.dialog-backdrop { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(23 32 51 / 55%); }.dialog { width: min(100%, 30rem); background: #fff; border-radius: .75rem; padding: 1.5rem; box-shadow: 0 1rem 3rem rgb(0 0 0 / 25%); }.dialog h2 { margin-top: 0; }.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-@media (max-width: 42rem) { .app-shell { width: min(100% - 1rem, 68rem); padding-top: 1.25rem; }.form-grid { grid-template-columns: 1fr; }.section-heading, .search-form { align-items: stretch; flex-direction: column; }.search-form input { min-width: 0; }.search-form button { width: 100%; }.row-actions { flex-wrap: wrap; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto; transition: none !important; } }
+@import "tailwindcss";
+
+/* Website colors verified on uniandes.edu.ec, not a formal brand manual. */
+@theme {
+  --color-brand: #0170b9;
+  --color-ink: #3a3a3a;
+  --color-muted: #4b4f58;
+  --color-canvas: #f5f5f5;
+  --color-line: #e5e5e5;
+  --color-danger: #b42318;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body { @apply m-0 bg-canvas font-sans text-ink antialiased; }
+  button { @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-60; }
+  button, input, a, [tabindex] {
+    @apply focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand;
+  }
+  input {
+    @apply min-h-11 w-full min-w-0 rounded-lg border border-muted bg-white px-3 py-2.5 font-normal text-ink placeholder:text-muted;
+  }
+  label { @apply grid gap-2 text-sm font-semibold; }
+  h2 { @apply text-xl font-bold tracking-tight; }
+  th { @apply bg-canvas text-xs font-semibold uppercase tracking-wide text-muted; }
+  th, td { @apply border-b border-line px-4 py-4 text-left; }
+  td { @apply align-top text-sm; }
+}
+
+@layer components {
+  .eyebrow { @apply text-xs font-bold uppercase tracking-widest text-brand; }
+  .panel { @apply mb-6 rounded-xl border border-line bg-white p-5 sm:p-6; }
+  .button-primary, .button-secondary, .button-danger {
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2.5 text-sm font-semibold;
+  }
+  .button-primary { @apply border-brand bg-brand text-white hover:brightness-90; }
+  .button-secondary { @apply border-muted bg-white text-ink hover:bg-canvas; }
+  .button-danger { @apply border-danger bg-white text-danger hover:bg-danger hover:text-white; }
+  .text-action { @apply min-h-11 rounded px-2 py-2 font-semibold underline underline-offset-4; }
+  .skip-link { @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:p-4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+}

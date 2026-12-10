@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 function messageFrom(response, fallback) {
   return response.json()
@@ -16,6 +16,39 @@ export default function CrudPanel({ endpoint, singular, plural, title, fields, e
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const dialogRef = useRef(null);
+  const savingRef = useRef(saving);
+  savingRef.current = saving;
+
+  useEffect(() => {
+    if (!pendingDeletion) return;
+    const trigger = document.activeElement;
+    const dialog = dialogRef.current;
+    const buttons = dialog.querySelectorAll('button');
+    buttons[buttons.length - 1].focus();
+    function onKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (!savingRef.current) setPendingDeletion(null);
+      }
+      if (event.key === 'Tab') {
+        const enabled = [...dialog.querySelectorAll('button:not(:disabled)')];
+        const first = enabled[0];
+        const last = enabled[enabled.length - 1];
+        if (!first) { event.preventDefault(); return; }
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault(); last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault(); first.focus();
+        }
+      }
+    }
+    dialog.addEventListener('keydown', onKeyDown);
+    return () => {
+      dialog.removeEventListener('keydown', onKeyDown);
+      if (trigger?.isConnected) trigger.focus();
+    };
+  }, [pendingDeletion]);
 
   async function loadRows(nextQuery = activeQuery) {
     setLoading(true);
@@ -99,46 +132,81 @@ export default function CrudPanel({ endpoint, singular, plural, title, fields, e
 
   return (
     <>
-      <section className="panel form-panel" aria-labelledby={`${singular}-form-title`}>
+      <div className="grid gap-6 lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start">
+        <section className="panel mb-0 border-t-4 border-t-brand" aria-labelledby={`${singular}-form-title`}>
+        <p className="eyebrow mb-1">Registro</p>
         <h2 id={`${singular}-form-title`}>{editingId === null ? `Nuevo ${singular}` : `Editar ${singular}`}</h2>
+        <p className="mt-2 text-sm text-muted">Complete los tres campos. Todos son obligatorios.</p>
         <form onSubmit={submitForm}>
-          <div className="form-grid">
+          <div className="mt-5 grid grid-cols-1 gap-4">
             {fields.map(field => (
               <label key={field.name}>{field.label}
                 <input name={field.name} value={form[field.name]} onChange={changeField} required maxLength={field.maxLength} />
               </label>
             ))}
           </div>
-          <div className="actions">
-            <button type="submit" disabled={saving}>{saving ? 'Guardando…' : editingId === null ? `Guardar ${singular}` : 'Guardar cambios'}</button>
-            {editingId !== null && <button type="button" className="secondary" onClick={cancelEditing}>Cancelar edición</button>}
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button type="submit" className="button-primary" disabled={saving}>{saving ? 'Guardando…' : editingId === null ? `Guardar ${singular}` : 'Guardar cambios'}</button>
+            {editingId !== null && <button type="button" className="button-secondary" onClick={cancelEditing}>Cancelar edición</button>}
           </div>
         </form>
       </section>
 
-      <section className="panel" aria-labelledby={`${singular}-title`}>
-        <div className="section-heading">
-          <div><h2 id={`${singular}-title`}>{title}</h2><p>{rows.length} {rows.length === 1 ? singular : plural}</p></div>
-          <form className="search-form" onSubmit={submitSearch}>
-            <label className="sr-only" htmlFor={`${singular}-search`}>Buscar {plural}</label>
-            <input id={`${singular}-search`} value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar por nombre" />
-            <button type="submit">Buscar</button>
+        <section className="panel mb-0 min-w-0" aria-labelledby={`${singular}-title`}>
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+          <div>
+            <p className="eyebrow mb-1">Directorio</p>
+            <h2 id={`${singular}-title`}>{title}</h2>
+            <p className="mt-1 text-sm text-muted">{loading ? 'Consultando registros…' : `${rows.length} ${rows.length === 1 ? singular : plural}${hasSearch ? ' en la búsqueda' : ''}`}</p>
+          </div>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={submitSearch}>
+            <div className="min-w-0 grow lg:w-64">
+              <label className="mb-2" htmlFor={`${singular}-search`}>Buscar {plural}</label>
+              <input id={`${singular}-search`} value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar por nombre" />
+            </div>
+            <button type="submit" className="button-secondary">Buscar</button>
           </form>
         </div>
 
-        {error && <div className="alert" role="alert">{error} <button type="button" onClick={() => loadRows(activeQuery)}>Reintentar</button></div>}
-        {loading ? <p className="state" aria-live="polite">Cargando {plural}…</p> : rows.length === 0 ? (
-          <p className="state">{hasSearch ? <>No hay resultados para “{activeQuery}”. <button type="button" className="link-button" onClick={() => { setQuery(''); loadRows(''); }}>Limpiar búsqueda</button></> : `Todavía no hay ${plural} registrados.`}</p>
+        {error && <div className="mt-5 rounded-lg border-l-4 border-danger bg-canvas p-4 text-danger" role="alert">{error} <button type="button" className="text-action" onClick={() => loadRows(activeQuery)}>Reintentar</button></div>}
+        {loading ? <p className="py-10 text-center text-muted" aria-live="polite">Cargando {plural}…</p> : rows.length === 0 ? (
+          <p className="mt-5 rounded-lg border border-dashed border-muted px-4 py-10 text-center text-muted">{hasSearch ? <>No hay resultados para “{activeQuery}”. <button type="button" className="text-action" onClick={() => { setQuery(''); loadRows(''); }}>Limpiar búsqueda</button></> : `Todavía no hay ${plural} registrados.`}</p>
         ) : (
-          <div className="table-wrap">
-            <table><thead><tr>{fields.map(field => <th key={field.name}>{field.label}</th>)}<th>Acciones</th></tr></thead>
-              <tbody>{rows.map(row => <tr key={row.id}>{fields.map(field => <td key={field.name}>{row[field.name]}</td>)}<td className="row-actions"><button type="button" className="secondary" onClick={() => startEditing(row)} aria-label={`Editar ${row.nombres} ${row.apellidos}`}>Editar</button><button type="button" className="danger" onClick={() => setPendingDeletion(row)} aria-label={`Eliminar ${row.nombres} ${row.apellidos}`}>Eliminar</button></td></tr>)}</tbody>
-            </table>
-          </div>
+          <>
+            <p className="mt-5 text-xs text-muted md:hidden">Deslice la tabla para consultar todos los campos y acciones.</p>
+            <div className="mt-3 overflow-x-auto rounded-lg border border-line" role="region" aria-label={`Listado de ${plural}`} tabIndex={0}>
+              <table className="w-full border-collapse">
+                <caption className="sr-only">Directorio de {plural}: identificación, nombres y acciones</caption>
+                <thead><tr>{fields.map(field => <th scope="col" key={field.name}>{field.label}</th>)}<th scope="col">Acciones</th></tr></thead>
+                <tbody>{rows.map(row => (
+                  <tr key={row.id} className="hover:bg-canvas">
+                    {fields.map(field => <td className="min-w-32 break-words" key={field.name}>{row[field.name]}</td>)}
+                    <td><div className="flex gap-2">
+                      <button type="button" className="button-secondary" onClick={() => startEditing(row)} aria-label={`Editar ${row.nombres} ${row.apellidos}`}>Editar</button>
+                      <button type="button" className="button-danger" onClick={() => setPendingDeletion(row)} aria-label={`Eliminar ${row.nombres} ${row.apellidos}`}>Eliminar</button>
+                    </div></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </>
         )}
-      </section>
+        </section>
+      </div>
 
-      {pendingDeletion && <div className="dialog-backdrop" role="presentation"><section className="dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title"><h2 id="delete-title">¿Eliminar {singular}?</h2><p>Se eliminará a {pendingDeletion.nombres} {pendingDeletion.apellidos}. Esta acción no se puede deshacer.</p><div className="actions"><button type="button" className="danger" onClick={confirmDeletion} disabled={saving}>Confirmar eliminación</button><button type="button" className="secondary" onClick={() => setPendingDeletion(null)} disabled={saving}>Cancelar eliminación</button></div></section></div>}
+      {pendingDeletion && (
+        <div className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-ink/60 p-4" role="presentation">
+          <section ref={dialogRef} className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-description">
+            <p className="mb-2 text-xs font-bold uppercase tracking-widest text-danger">Confirmación</p>
+            <h2 id="delete-title">¿Eliminar {singular}?</h2>
+            <p id="delete-description" className="mt-3 break-words text-muted">Se eliminará a {pendingDeletion.nombres} {pendingDeletion.apellidos}. Esta acción no se puede deshacer.</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button type="button" className="button-danger" onClick={confirmDeletion} disabled={saving}>Confirmar eliminación</button>
+              <button type="button" className="button-secondary" onClick={() => setPendingDeletion(null)} disabled={saving}>Cancelar eliminación</button>
+            </div>
+          </section>
+        </div>
+      )}
     </>
   );
 }

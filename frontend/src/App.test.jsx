@@ -40,6 +40,38 @@ async function fillForm(user, values) {
   }
 }
 
+test('presents the official university identity and keyboard entry to the workspace', async () => {
+  render(<App />);
+  await screen.findByText('Ana');
+  expect(screen.getByRole('img', { name: 'UNIANDES — Universidad Regional Autónoma de los Andes' })).toHaveAttribute('src', expect.stringContaining('logo-uniandes'));
+  expect(screen.getByRole('link', { name: 'Ir al contenido' })).toHaveAttribute('href', '#contenido');
+  expect(screen.getByRole('main')).toHaveAttribute('id', 'contenido');
+  expect(screen.getByRole('button', { name: 'Clientes', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Vendedores', exact: true })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('shares a responsive split workspace with contained tables for clients and vendors', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+
+  async function expectSplitWorkspace(singular) {
+    const form = screen.getByRole('heading', { name: `Nuevo ${singular}` }).closest('section');
+    const listing = screen.getByRole('heading', { name: singular === 'cliente' ? 'Clientes' : 'Vendedores' }).closest('section');
+    const workspace = form.parentElement;
+    expect(workspace).toBe(listing.parentElement);
+    expect(workspace).toHaveClass('grid', 'lg:grid-cols-[21rem_minmax(0,1fr)]', 'lg:items-start');
+    expect(form.querySelector('form > div')).toHaveClass('grid-cols-1');
+    expect(listing).toHaveClass('min-w-0');
+    expect(listing.querySelector('[role="region"]')).toHaveClass('overflow-x-auto');
+  }
+
+  await screen.findByText('Ana');
+  await expectSplitWorkspace('cliente');
+  await user.click(screen.getByRole('button', { name: 'Vendedores', exact: true }));
+  await screen.findByRole('heading', { name: 'Nuevo vendedor' });
+  await expectSplitWorkspace('vendedor');
+});
+
 test('lists clients and searches without clearing the search criteria', async () => {
   const user = userEvent.setup();
   render(<App />);
@@ -96,6 +128,21 @@ test('shows loading, fetch failure, retry and empty collection', async () => {
   rows = [];
   await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
   expect(await screen.findByText('Todavía no hay clientes registrados.')).toBeVisible();
+});
+
+test('keeps deletion keyboard focus in the confirmation and Escape returns to its trigger', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByText('Ana');
+  const trigger = screen.getByRole('button', { name: 'Eliminar Ana Ejemplo' });
+  await user.click(trigger);
+  expect(screen.getByRole('button', { name: 'Cancelar eliminación' })).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole('button', { name: 'Confirmar eliminación' })).toHaveFocus();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+  expect(fetch.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
 });
 
 test('cancel editing restores the empty creation form', async () => {
