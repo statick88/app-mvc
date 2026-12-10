@@ -105,4 +105,6 @@ El check crea y elimina únicamente su propio cliente de prueba y verifica que l
 
 ## Video y repositorio
 
-El video de demostración queda pendiente de la grabación y publicación por el estudiante; no se incluye un enlace ficticio. El repositorio previsto para publicar esta entrega es [statick88/trabajo-practico-mvc-fastapi-react](https://github.com/statick88/trabajo-practico-mvc-fastapi-react); este enlace identifica el destino previsto, no una aplicación desplegada. No hay afirmación de despliegue en la nube.
+Código fuente publicado: [statick88/trabajo-practico-mvc-fastapi-react](https://github.com/statick88/trabajo-practico-mvc-fastapi-react).
+
+El video de demostración queda pendiente de la grabación y publicación por el estudiante; no se incluye un enlace ficticio. El enlace anterior corresponde al repositorio, no a una aplicación desplegada en la nube.
